@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Tests use example addresses only (release check for the Souko image).
+
 ## 0.3.0
 
 - Windows machines (role `windows` in Fleet.yaml, like the Plex PC) get windows_exporter instead of node_exporter, which is Linux only: before, such a machine stayed red ("on, but its node_exporter doesn't answer") and Hisho retried the Linux install every hour. It runs as a Windows service from the project's MSI (pinned with its sha256), on the same port, with a firewall rule that lets in only the Prometheus machine's tailnet address. Its CPU, RAM and disks (C: and other lettered drives) show on the page and feed the disk and memory alerts.

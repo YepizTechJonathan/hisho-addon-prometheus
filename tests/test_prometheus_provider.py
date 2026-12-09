@@ -203,14 +203,14 @@ def test_windows_install_copies_the_script_and_opens_the_port_to_prometheus_only
     calls = []
     monkeypatch.setattr(addons, "_run", lambda cmd, timeout, stdin=None: calls.append(cmd) or
                         SimpleNamespace(returncode=0, stdout="windows_exporter 0.32.1 on port 9100", stderr=""))
-    monkeypatch.setattr(pm, "core_address", lambda: "100.98.222.80")
+    monkeypatch.setattr(pm, "core_address", lambda: "100.64.0.1")
     monkeypatch.setattr(pm, "note_installed", lambda *a, **k: None)
-    ctx = SimpleNamespace(fleet=SimpleNamespace(roles={"plex-pc": "windows"}, ssh={"plex-pc": "YepizJ@100.77.69.105"}),
+    ctx = SimpleNamespace(fleet=SimpleNamespace(roles={"plex-pc": "windows"}, ssh={"plex-pc": "owner@100.64.0.2"}),
                           options={"windows_exporter_version": "0.32.1", "windows_exporter_sha256": "ab", "exporter_port": 9100})
     assert pm.install_exporter(ctx, "plex-pc")["ok"]
-    assert calls[0][0] == "scp" and calls[0][-1] == "YepizJ@100.77.69.105:hisho-windows-exporter.ps1"
+    assert calls[0][0] == "scp" and calls[0][-1] == "owner@100.64.0.2:hisho-windows-exporter.ps1"
     assert calls[1][-1] == ("powershell -NoProfile -ExecutionPolicy Bypass -File hisho-windows-exporter.ps1 "
-                            "install 0.32.1 ab 9100 100.98.222.80")
+                            "install 0.32.1 ab 9100 100.64.0.1")
 
 
 def test_windows_disk_counts_as_the_system_disk():
