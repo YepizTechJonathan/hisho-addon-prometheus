@@ -4,7 +4,9 @@
 
 Prometheus on the Core machine keeps live numbers and a 30-day history of CPU, RAM, disk and
 temperature for every fleet machine, and its alerts reach Hisho. Each fleet machine runs
-node_exporter (a user unit, bound to its tailnet address only). The machines to scrape come from
+node_exporter (a user unit, bound to its tailnet address only); a Windows machine (role `windows`,
+like the Plex PC) runs windows_exporter as a service instead, with a firewall rule that lets in only
+the Prometheus machine. The machines to scrape come from
 Fleet.yaml: Core rewrites Prometheus's target file on every fleet check, and puts node_exporter on
 a machine that is on but has none (a newly adopted one; a parked reserve GPU worker is woken the
 way a job wakes it). A machine that is off shows grey, never as an alert. The page can link to
@@ -22,6 +24,8 @@ your Grafana and its dashboard.
   - `sha256` (str, default `87f21a66f96c597a189cef8d640e8921b621fc17a9feff707c332c4f3b3ddd56`)
   - `exporter_version` (str, default `1.12.1`)
   - `exporter_sha256` (str, default `b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63`)
+  - `windows_exporter_version` (str, default `0.32.1`)
+  - `windows_exporter_sha256` (str, default `8e1ade6a2fbcdeb4774c300b598667cd7888246be8fcc4b586d11b3680433981`)
   - `port` (port, default `9090`)
   - `https_port` (port, default `9443`)
   - `exporter_port` (port, default `9100`)

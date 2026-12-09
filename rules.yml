@@ -9,12 +9,16 @@ groups:
         expr: |
           100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"}
                      / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"}) > 90
+          or label_replace(100 * (1 - windows_logical_disk_free_bytes{volume=~"[A-Z]:"}
+                     / windows_logical_disk_size_bytes{volume=~"[A-Z]:"}), "mountpoint", "$1", "volume", "(.*)") > 90
         for: 15m
         labels: {severity: warn}
         annotations:
           summary: "{{ $labels.machine }}: {{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full"
       - alert: LowMemory
-        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 5
+        expr: |
+          100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 5
+          or 100 * windows_memory_available_bytes / windows_memory_physical_total_bytes < 5
         for: 15m
         labels: {severity: warn}
         annotations:

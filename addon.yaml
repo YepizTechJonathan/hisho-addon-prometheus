@@ -2,7 +2,8 @@
 # Prometheus runs on the Core machine as a pinned binary under a user unit, listening on 127.0.0.1
 # (plus the LAN address in lan_address, if set, for Grafana) and published on the tailnet with
 # `tailscale serve`. Prometheus has no login: lan_address opens it to the whole LAN. Each fleet machine runs node_exporter (a user
-# unit, bound to its tailnet address only). The list of machines to scrape comes from Fleet.yaml:
+# unit, bound to its tailnet address only; a Windows one, role windows, runs windows_exporter as a service
+# whose firewall rule lets in only the Core machine). The list of machines to scrape comes from Fleet.yaml:
 # Core rewrites Prometheus's target file on every fleet check, and installs node_exporter on a
 # machine that is on but has none (a newly adopted one). The parked reserve GPU worker (Hashira Ren)
 # is woken the way a job wakes it, gets node_exporter, and the idle sweep parks it again.
@@ -14,7 +15,7 @@ name: prometheus
 kind: integration
 title: Prometheus
 description: Live and 30-day history of CPU, RAM, disk and temperature for every fleet machine, and its alerts.
-version: 0.2.1
+version: 0.3.0
 you_need:
   - "Nothing beyond Hisho: it runs Prometheus on the Core machine and node_exporter on each fleet machine"
   - "Optional: a Grafana, to link its dashboards"
@@ -27,7 +28,9 @@ options:
   exporter_sha256: b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63
   port: 9090                       # on 127.0.0.1 of the Core machine
   https_port: 9443                 # tailscale serve, tailnet only
-  exporter_port: 9100              # node_exporter, on each machine's tailnet address
+  windows_exporter_version: 0.32.1 # on a Windows machine (role windows) instead of node_exporter
+  windows_exporter_sha256: 8e1ade6a2fbcdeb4774c300b598667cd7888246be8fcc4b586d11b3680433981   # its amd64 .msi
+  exporter_port: 9100              # node_exporter, on each machine's tailnet address (windows_exporter: same port, firewall lets only Prometheus in)
   retention: 30d
   auto_install: true               # put node_exporter on a fleet machine that is on but has none
 schema:
@@ -35,6 +38,8 @@ schema:
   sha256: str
   exporter_version: str
   exporter_sha256: str
+  windows_exporter_version: str
+  windows_exporter_sha256: str
   port: port
   https_port: port
   exporter_port: port
@@ -86,6 +91,16 @@ help:
     label: Machine reporter checksum
     say: "A fingerprint that proves the node_exporter download is the real one. Leave it as it is. If you change its version, copy the linux-amd64 line from that release's sha256sums.txt."
     get: "https://github.com/prometheus/node_exporter/releases"
+    get_label: Find the checksum
+  windows_exporter_version:
+    label: Windows reporter version
+    say: "Which release of windows_exporter (node_exporter's twin for Windows PCs, like the Plex PC) runs. Leave it as it is. To change it, also change its checksum below."
+    get: "https://github.com/prometheus-community/windows_exporter/releases"
+    get_label: See windows_exporter releases
+  windows_exporter_sha256:
+    label: Windows reporter checksum
+    say: "A fingerprint that proves the windows_exporter download is the real one. Leave it as it is. If you change its version, copy the amd64 .msi line from that release's sha256sums.txt."
+    get: "https://github.com/prometheus-community/windows_exporter/releases"
     get_label: Find the checksum
   port:
     label: Local port

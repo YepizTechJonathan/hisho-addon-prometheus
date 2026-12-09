@@ -184,3 +184,37 @@ def test_disks_plugged_in_under_media_never_count_as_almost_full():
     rules = yaml.safe_load((Path(__file__).parent.parent / "rules.yml").read_text())
     expr = next(r["expr"] for g in rules["groups"] for r in g["rules"] if r["alert"] == "DiskAlmostFull")
     assert expr.count('mountpoint!~"/run/media/.*|/media/.*"') == 2
+
+
+def test_windows_machines_get_windows_exporter_and_their_own_id():
+    fleet = SimpleNamespace(roles={"plex-pc": "windows", "kihon": "kihon, voice-router"})
+    assert pm.is_windows(fleet, "plex-pc") and not pm.is_windows(fleet, "kihon") and not pm.is_windows(fleet, "x")
+    o = {"exporter_version": "1.12.1", "windows_exporter_version": "0.32.1", "exporter_port": 9100}
+    win, lin = pm.config_id(o, True), pm.config_id(o)
+    assert win.startswith("windows-0.32.1-9100-") and lin.startswith("1.12.1-9100-")
+    st = {"plex-pc": "up", "kihon": "up"}
+    want = {"plex-pc": win, "kihon": lin}
+    assert pm.outdated(st, {"plex-pc": win, "kihon": lin}, want) == []
+    assert pm.outdated(st, {"plex-pc": lin, "kihon": lin}, want) == ["plex-pc"]
+
+
+def test_windows_install_copies_the_script_and_opens_the_port_to_prometheus_only(monkeypatch):
+    from hisho import addons
+    calls = []
+    monkeypatch.setattr(addons, "_run", lambda cmd, timeout, stdin=None: calls.append(cmd) or
+                        SimpleNamespace(returncode=0, stdout="windows_exporter 0.32.1 on port 9100", stderr=""))
+    monkeypatch.setattr(pm, "core_address", lambda: "100.98.222.80")
+    monkeypatch.setattr(pm, "note_installed", lambda *a, **k: None)
+    ctx = SimpleNamespace(fleet=SimpleNamespace(roles={"plex-pc": "windows"}, ssh={"plex-pc": "YepizJ@100.77.69.105"}),
+                          options={"windows_exporter_version": "0.32.1", "windows_exporter_sha256": "ab", "exporter_port": 9100})
+    assert pm.install_exporter(ctx, "plex-pc")["ok"]
+    assert calls[0][0] == "scp" and calls[0][-1] == "YepizJ@100.77.69.105:hisho-windows-exporter.ps1"
+    assert calls[1][-1] == ("powershell -NoProfile -ExecutionPolicy Bypass -File hisho-windows-exporter.ps1 "
+                            "install 0.32.1 ab 9100 100.98.222.80")
+
+
+def test_windows_disk_counts_as_the_system_disk():
+    metrics = {"cpu": [{"metric": {"machine": "plex-pc"}, "value": [0, "12"]}],
+               "ram": [{"metric": {"machine": "plex-pc"}, "value": [0, "40"]}],
+               "disk": [{"metric": {"machine": "plex-pc", "mountpoint": "C:"}, "value": [0, "61"]}]}
+    assert pm.machine_facts("plex-pc", metrics)[1] == "disk C: 61% used"

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 EXPORTER_SCRIPT = Path(__file__).resolve().parent / "bin" / "node-exporter.sh"
+WINDOWS_SCRIPT = Path(__file__).resolve().parent / "bin" / "windows-exporter.ps1"
 DATA = Path("~/.local/share/hisho/prometheus").expanduser()
 FRESH = 150            # a heartbeat younger than this means the machine is on (agents report ~every minute;
                        # shorter keeps a machine that is shutting down from paging "not sending")
@@ -24,14 +25,21 @@ _lock = threading.Lock()   # installs run in threads; exporters.json is read-mod
 NAMES = {"DiskAlmostFull": "{mountpoint} almost full", "LowMemory": "low on memory",
          "HighTemperature": "CPU running hot", "SSDHot": "SSD running hot"}
 REAL_FS = 'fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"'
+WIN_DISK = 'job="node",volume=~"[A-Z]:"'
+# A Windows machine (role "windows" in Fleet.yaml) runs windows_exporter on the same port instead:
+# its numbers come in under windows_* names and join the node_* ones with "or".
 QUERIES = {
-    "cpu": '100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{job="node",mode="idle"}[2m])))',
-    "ram": '100 * (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"})',
+    "cpu": '100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{job="node",mode="idle"}[2m])))'
+           ' or 100 * (1 - avg by (machine) (rate(windows_cpu_time_seconds_total{job="node",mode="idle"}[2m])))',
+    "ram": '100 * (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"})'
+           ' or 100 * (1 - windows_memory_available_bytes{job="node"} / windows_memory_physical_total_bytes{job="node"})',
     # the CPU's own sensor: the hottest sensor overall is often a NIC or SSD that runs hot by design
     "temp": 'max by (machine) (node_hwmon_temp_celsius{job="node"} * on (machine, chip) group_left (chip_name) '
             'node_hwmon_chip_names{chip_name=~"k10temp|coretemp|zenpower|cpu_thermal"})',
     "disk": f'100 * (1 - node_filesystem_avail_bytes{{job="node",{REAL_FS}}} '
-            f'/ node_filesystem_size_bytes{{job="node",{REAL_FS}}})',
+            f'/ node_filesystem_size_bytes{{job="node",{REAL_FS}}})'
+            f' or label_replace(100 * (1 - windows_logical_disk_free_bytes{{{WIN_DISK}}} '
+            f'/ windows_logical_disk_size_bytes{{{WIN_DISK}}}), "mountpoint", "$1", "volume", "(.*)")',
 }
 
 
@@ -41,6 +49,11 @@ def address(fleet: Any, machine: str) -> str:
     """Where Prometheus reaches a machine: the tailnet address in Fleet.yaml ssh, else its name."""
     ssh = (getattr(fleet, "ssh", None) or {}).get(machine) or ""
     return ssh.rpartition("@")[2] or machine
+
+
+def is_windows(fleet: Any, machine: str) -> bool:
+    roles = (getattr(fleet, "roles", None) or {}).get(machine) or ""
+    return "windows" in [r.strip() for r in str(roles).split(",")]
 
 
 def targets(fleet: Any, port: int) -> list[dict[str, Any]]:
@@ -170,6 +183,8 @@ def findings(st: dict[str, str], alerts: list[dict[str, Any]], auto: bool) -> li
 # ── node_exporter on a machine ───────────────────────────────────────────
 
 def install_exporter(ctx: Any, machine: str, action: str = "install") -> dict[str, Any]:
+    if is_windows(ctx.fleet, machine):
+        return _install_windows(ctx, machine, action)
     from hisho import addons
     o = ctx.options
     args = (f"install {o['exporter_version']} {o['exporter_sha256']} {int(o.get('exporter_port') or 9100)}"
@@ -178,17 +193,54 @@ def install_exporter(ctx: Any, machine: str, action: str = "install") -> dict[st
         res = addons._run(addons.on_host(machine, f"bash -s -- {args}"), 240, EXPORTER_SCRIPT.read_text())
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"{type(exc).__name__} on {machine}"}
+    return _installed(res, machine, action, o, False)
+
+
+def _install_windows(ctx: Any, machine: str, action: str) -> dict[str, Any]:
+    """Windows: copy the PowerShell script over (cmd's quoting breaks a piped one), run it with -File.
+    The firewall rule lets in only this machine's tailnet address, where Prometheus scrapes from."""
+    from hisho import addons
+    o = ctx.options
+    host = (getattr(ctx.fleet, "ssh", None) or {}).get(machine) or machine
+    script = "hisho-windows-exporter.ps1"
+    args = (f"install {o['windows_exporter_version']} {o['windows_exporter_sha256']} "
+            f"{int(o.get('exporter_port') or 9100)} {core_address()}" if action == "install" else "remove")
+    try:
+        cp = addons._run(["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                          str(WINDOWS_SCRIPT), f"{host}:{script}"], 60)
+        if cp.returncode:
+            return {"ok": False, "error": f"can't copy the script to {machine}: {cp.stderr.strip()[-200:]}"}
+        res = addons._run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+                           f"powershell -NoProfile -ExecutionPolicy Bypass -File {script} {args}"], 300)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"{type(exc).__name__} on {machine}"}
+    return _installed(res, machine, action, o, True)
+
+
+def _installed(res: Any, machine: str, action: str, o: dict[str, Any], windows: bool) -> dict[str, Any]:
     if res.returncode:
         return {"ok": False, "error": (res.stderr.strip() or res.stdout.strip())[-300:] or f"exit {res.returncode}"}
     if action == "install":
-        note_installed({machine: config_id(o)}, replace=True)
+        note_installed({machine: config_id(o, windows)}, replace=True)
     return {"ok": True, "message": res.stdout.strip()[-200:] or "done"}
 
 
-def config_id(o: dict[str, Any]) -> str:
-    """What a machine's node_exporter should be: version, port and this install script (its flags).
+def core_address() -> str:
+    """This machine's tailnet address: where Prometheus's scrapes come from."""
+    import subprocess
+    out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=10).stdout.split()
+    if not out:
+        raise RuntimeError("tailscale has no address here")
+    return out[0]
+
+
+def config_id(o: dict[str, Any], windows: bool = False) -> str:
+    """What a machine's exporter should be: version, port and its install script (its flags).
     A machine holding another id is reinstalled (woken first if it is the parked reserve worker)."""
     import hashlib
+    if windows:
+        script = hashlib.sha256(WINDOWS_SCRIPT.read_bytes()).hexdigest()[:10]
+        return f"windows-{o.get('windows_exporter_version')}-{int(o.get('exporter_port') or 9100)}-{script}"
     script = hashlib.sha256(EXPORTER_SCRIPT.read_bytes()).hexdigest()[:10]
     return f"{o.get('exporter_version')}-{int(o.get('exporter_port') or 9100)}-{script}"
 
@@ -214,15 +266,21 @@ def note_installed(values: dict[str, str], path: Path | None = None, replace: bo
             tmp.replace(path)
 
 
-def outdated(st: dict[str, str], known: dict[str, str], want: str) -> list[str]:
-    """Machines that are on and answering but run another node_exporter version or flags."""
-    return [m for m, s in st.items() if s == "up" and known.get(m) != want]
+def outdated(st: dict[str, str], known: dict[str, str], want: str | dict[str, str]) -> list[str]:
+    """Machines that are on and answering but run another exporter version or flags. want: one id for
+    every machine, or one per machine (a Windows one runs windows_exporter)."""
+    return [m for m, s in st.items() if s == "up" and known.get(m) != _want(want, m)]
 
 
-def to_wake(st: dict[str, str], gpu_worker: str | None, known: dict[str, str], want: str) -> str | None:
+def _want(want: str | dict[str, str], machine: str) -> str | None:
+    return want.get(machine) if isinstance(want, dict) else want
+
+
+def to_wake(st: dict[str, str], gpu_worker: str | None, known: dict[str, str],
+            want: str | dict[str, str]) -> str | None:
     """The parked reserve worker, if its node_exporter is missing or outdated: wake it like a job does,
     so it gets the current one and the idle sweep parks it again afterwards. Others that are off wait."""
-    if gpu_worker and st.get(gpu_worker) == "off" and known.get(gpu_worker) != want:
+    if gpu_worker and st.get(gpu_worker) == "off" and known.get(gpu_worker) != _want(want, gpu_worker):
         return gpu_worker
     return None
 
@@ -266,7 +324,7 @@ def summary(entries: dict[str, dict[str, Any]], ctx: Any) -> dict[str, Any]:
     auto = bool(ctx.options.get("auto_install", True))
     missing = [m for m, s in st.items() if s == "missing"]
     if _local(ctx):
-        want = config_id(ctx.options)
+        want = {m: config_id(ctx.options, is_windows(ctx.fleet, m)) for m in machines}
         note_installed({m: "seen" for m, s in st.items() if s == "up"})
         known = installed()
         if auto and (missing or outdated(st, known, want)):
@@ -307,8 +365,9 @@ def machine_facts(m: str, metrics: dict[str, list[dict[str, Any]]]) -> list[str]
     out = []
     if cpu is not None:
         out.append(f"CPU {cpu:.0f}% · RAM {ram or 0:.0f}%" + (f" · CPU {temp:.0f}°C" if temp is not None else " · no temperature sensor"))
-    if "/" in disks:
-        out.append(f"disk / {disks['/']:.0f}% used")
+    root = "/" if "/" in disks else "C:" if "C:" in disks else None
+    if root:
+        out.append(f"disk {root} {disks[root]:.0f}% used")
     return out
 
 
@@ -345,15 +404,18 @@ def details(entries: dict[str, dict[str, Any]], ctx: Any) -> list[dict[str, Any]
         facts = machine_facts(m, metrics) if s == "up" else [
             {"off": "off (no heartbeat), so nothing to read; normal", "held": "in maintenance",
              "new": "waiting for Prometheus to read it the first time",
-             "missing": "on, but its node_exporter doesn't answer"}[s]]
+             "missing": "on, but its exporter doesn't answer"}[s]]
         disks = disks_of(m, metrics.get("disk") or [])
         err = (th.get(m) or {}).get("lastError")
-        exporter = {"id": "exporter", "name": "node_exporter", "state": {"up": "up", "missing": "down"}.get(s, "off"),
+        win = is_windows(ctx.fleet, m)
+        exporter = {"id": "exporter", "name": "windows_exporter" if win else "node_exporter", "state": {"up": "up", "missing": "down"}.get(s, "off"),
                     "facts": [f"{address(ctx.fleet, m)}:{o.get('exporter_port')}"] + ([err[:160]] if err and s == "missing" else []),
                     "actions": [{"id": "install", "label": "Reinstall" if s == "up" else "Install",
-                                 "confirm": f"Install node_exporter {o.get('exporter_version')} on {m}? (user unit, tailnet only)"},
+                                 "confirm": (f"Install windows_exporter {o.get('windows_exporter_version')} on {m}? (Windows service; "
+                                             f"firewall lets only Prometheus in on port {o.get('exporter_port')})") if win else
+                                            f"Install node_exporter {o.get('exporter_version')} on {m}? (user unit, tailnet only)"},
                                 {"id": "remove", "label": "Remove", "danger": True,
-                                 "confirm": f"Stop and remove node_exporter on {m}? Prometheus stops getting its numbers. "
+                                 "confirm": f"Stop and remove {'windows_exporter' if win else 'node_exporter'} on {m}? Prometheus stops getting its numbers. "
                                             + ("Hisho puts it back within the hour while auto_install is on." if o.get("auto_install", True) else "")}]}
         disk_item = [{"id": "disks", "name": "Disks", "state": "up" if all(p < 90 for _, p in disks) else "warn",
                       "facts": [f"{mp}: {p:.0f}% used" for mp, p in disks], "actions": []}] if disks else []
