@@ -24,6 +24,7 @@ your Grafana and its dashboard.
   - `sha256` (str, default `87f21a66f96c597a189cef8d640e8921b621fc17a9feff707c332c4f3b3ddd56`)
   - `exporter_version` (str, default `1.12.1`)
   - `exporter_sha256` (str, default `b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63`)
+  - `exporter_sha256_darwin_arm64` (str, default `35b246a34af55a8f0c3f11067f17aecf9836cfd4689bde364776b3a4ad3a84d6`)
   - `windows_exporter_version` (str, default `0.32.1`)
   - `windows_exporter_sha256` (str, default `8e1ade6a2fbcdeb4774c300b598667cd7888246be8fcc4b586d11b3680433981`)
   - `port` (port, default `9090`)
