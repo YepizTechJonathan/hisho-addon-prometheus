@@ -15,3 +15,13 @@ scrape_configs:
     file_sd_configs:
       - files: [targets/*.json]
         refresh_interval: 1m
+  # The numbers inside the fleet's apps (Sonarr's queue, qBittorrent's speed, the VPN...), as Hisho's Core reads them
+  # from each machine's agent (src/hisho/app_stats.py). Its labels (machine, app, container, stat) are kept as sent.
+  - job_name: hisho-apps
+    metrics_path: /api/app-stats/metrics
+    scrape_interval: 60s
+    honor_labels: true
+    authorization:
+      credentials_file: "@TOKEN@"
+    static_configs:
+      - targets: ["127.0.0.1:@CORE_PORT@"]

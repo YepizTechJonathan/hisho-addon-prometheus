@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Keeps the numbers inside the fleet's apps too (job `hisho-apps`): Sonarr, Radarr, Lidarr, Whisparr, Prowlarr, Bazarr, SABnzbd, qBittorrent, Overseerr and the Gluetun VPN, as Hisho's Core reads them from each machine (`hisho_app_stat`, `hisho_app_up`, `hisho_app_issues`). Grafana can draw their history. Prometheus reads them from Core on the same machine with Core's own token file; nothing new is opened.
+- Grafana can run here too (option `grafana: true`): Grafana 13.2.3 (pinned, sha256 checked) as the user unit `hisho-grafana`, on 127.0.0.1 and published on the tailnet (https :15443). The Hisho Prometheus data source and the **Hisho apps** dashboard (queues, missing, download speeds, torrents, requests, indexers, subtitles, library size, every number in a table, and each machine's CPU, memory and disk) come with it and are kept by the add-on. Anyone on the tailnet can look; changing dashboards needs the admin login, made once and saved in Infisical as `HISHO_GRAFANA_<MACHINE>_ADMIN_PASSWORD`.
+
 ## 0.3.1
 
 - Tests use example addresses only (release check for the Souko image).

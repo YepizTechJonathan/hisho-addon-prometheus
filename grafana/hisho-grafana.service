@@ -1,0 +1,13 @@
+[Unit]
+Description=Grafana (Hisho add-on; dashboards over Prometheus)
+After=network-online.target hisho-prometheus.service
+
+[Service]
+WorkingDirectory=%h/.local/share/hisho/grafana/current
+ExecStart=%h/.local/share/hisho/grafana/current/bin/grafana server --homepath=%h/.local/share/hisho/grafana/current --config=%h/.local/share/hisho/grafana/grafana.ini
+Restart=always
+RestartSec=10
+MemoryMax=600M
+
+[Install]
+WantedBy=default.target

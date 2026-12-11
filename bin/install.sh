@@ -20,7 +20,9 @@ if [ ! -x "$d/prometheus-$v" ]; then
 fi
 ln -sfn "prometheus-$v" "$d/prometheus"
 ln -sfn "promtool-$v" "$d/promtool"
-sed "s/@PORT@/${HISHO_OPT_PORT}/g" prometheus.yml > "$d/prometheus.yml"
+# hisho-apps scrapes Core on this machine with Core's own API token (read from its 0600 file, never copied)
+sed -e "s/@PORT@/${HISHO_OPT_PORT}/g" -e "s/@CORE_PORT@/${HISHO_OPT_CORE_PORT:-8787}/g" -e "s#@TOKEN@#${HOME}/.hisho-api-token#g" \
+  prometheus.yml > "$d/prometheus.yml"
 install -m 644 rules.yml "$d/rules.yml"
 [ -f "$d/targets/fleet.json" ] || echo "[]" > "$d/targets/fleet.json"
 "$d/promtool" check config "$d/prometheus.yml" >/dev/null
@@ -53,3 +55,5 @@ if [ -z "$site" ]; then
 fi
 if [ -n "$site" ]; then echo "published: ${site} (tailnet only)"; echo "HISHO_SET site_url=${site}"
 else echo "running on 127.0.0.1:${HISHO_OPT_PORT}; connect this machine to Tailscale to open it from your other devices"; fi
+# Grafana next to it, with Hisho's dashboards (option grafana)
+if [ "${HISHO_OPT_GRAFANA:-false}" = true ]; then bash bin/grafana.sh; fi
