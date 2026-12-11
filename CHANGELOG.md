@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- A Mac's Xcode simulator runtimes no longer page "almost full": each is a read-only disk image (under `/private/var/run/com.apple.security.cryptexd` or `/Library/Developer/CoreSimulator`) that always reads ~97% full. The Mac's device and auto-mount file systems (devfs, devicefs, autofs, nullfs) are left out too, in the alert and the Disks list.
+
 ## 0.4.2
 
 - Grafana gets the **Hisho machines** dashboard too (Node Exporter Full, grafana.com 1860 rev 105, filtered by Hisho's `machine` label: pick a machine at the top), the one that lived in Home Assistant's Grafana, so that Grafana can be retired.

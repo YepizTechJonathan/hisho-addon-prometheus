@@ -24,7 +24,7 @@ _woke: dict[str, float] = {}
 _lock = threading.Lock()   # installs run in threads; exporters.json is read-modify-write
 NAMES = {"DiskAlmostFull": "{mountpoint} almost full", "LowMemory": "low on memory",
          "HighTemperature": "CPU running hot", "SSDHot": "SSD running hot"}
-REAL_FS = 'fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"'
+REAL_FS = 'fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*|devfs|devicefs|autofs|nullfs",mountpoint!~"/run/media/.*|/media/.*|/private/var/run/com.apple.security.cryptexd/.*|/Library/Developer/CoreSimulator/.*"'
 WIN_DISK = 'job="node",volume=~"[A-Z]:"'
 # A Windows machine (role "windows" in Fleet.yaml) runs windows_exporter on the same port instead:
 # its numbers come in under windows_* names and join the node_* ones with "or".

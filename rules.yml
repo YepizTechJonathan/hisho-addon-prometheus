@@ -2,13 +2,15 @@
 # a machine that is off is normal here (Souko travels, Ren parks, boxes go off for heat). Hisho
 # tells "off" from "on but not reporting" with its own heartbeats instead. Disks plugged in for a while
 # (/run/media, /media: USB sticks, disk images being tested) are not the machine's own: no "almost full".
+# Nor are a Mac's Xcode simulator runtimes: each is a read-only disk image of its own (cryptexd, CoreSimulator)
+# that always reads ~97% full and can never fill further.
 groups:
   - name: hisho
     rules:
       - alert: DiskAlmostFull
         expr: |
-          100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"}
-                     / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*",mountpoint!~"/run/media/.*|/media/.*"}) > 90
+          100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*|devfs|devicefs|autofs|nullfs",mountpoint!~"/run/media/.*|/media/.*|/private/var/run/com.apple.security.cryptexd/.*|/Library/Developer/CoreSimulator/.*"}
+                     / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|efivarfs|fuse.*|devfs|devicefs|autofs|nullfs",mountpoint!~"/run/media/.*|/media/.*|/private/var/run/com.apple.security.cryptexd/.*|/Library/Developer/CoreSimulator/.*"}) > 90
           or label_replace(100 * (1 - windows_logical_disk_free_bytes{volume=~"[A-Z]:"}
                      / windows_logical_disk_size_bytes{volume=~"[A-Z]:"}), "mountpoint", "$1", "volume", "(.*)") > 90
         for: 15m

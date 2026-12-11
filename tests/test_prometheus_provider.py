@@ -183,7 +183,25 @@ def test_disks_plugged_in_under_media_never_count_as_almost_full():
     import yaml
     rules = yaml.safe_load((Path(__file__).parent.parent / "rules.yml").read_text())
     expr = next(r["expr"] for g in rules["groups"] for r in g["rules"] if r["alert"] == "DiskAlmostFull")
-    assert expr.count('mountpoint!~"/run/media/.*|/media/.*"') == 2
+    assert expr.count('mountpoint!~"/run/media/.*|/media/.*|') == 2
+
+
+def test_a_macs_simulator_runtimes_never_count_as_almost_full():
+    # hashira-obanai: Xcode mounts each simulator runtime read-only and ~97% full; it paged "almost full"
+    import re
+    from pathlib import Path
+    import yaml
+    rules = yaml.safe_load((Path(__file__).parent.parent / "rules.yml").read_text())
+    expr = next(r["expr"] for g in rules["groups"] for r in g["rules"] if r["alert"] == "DiskAlmostFull")
+    for filt in re.findall(r'node_filesystem_\w+\{([^}]*)\}', expr) + [pm.REAL_FS]:
+        mp = re.search(r'mountpoint!~"([^"]*)"', filt).group(1)
+        fs = re.search(r'fstype!~"([^"]*)"', filt).group(1)
+        for gone in ("/private/var/run/com.apple.security.cryptexd/mnt/com.apple.AppleTVOS.SimulatorRuntime-v24.11.150.0.xpzX7v",
+                     "/Library/Developer/CoreSimulator/Volumes/iOS_22A3351"):
+            assert re.fullmatch(mp, gone)
+        for kept in ("/", "/System/Volumes/Data", "/home", "/mnt/data"):
+            assert not re.fullmatch(mp, kept)
+        assert re.fullmatch(fs, "devicefs") and not re.fullmatch(fs, "apfs")
 
 
 def test_windows_machines_get_windows_exporter_and_their_own_id():
