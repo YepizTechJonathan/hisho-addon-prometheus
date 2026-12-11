@@ -63,3 +63,11 @@ def test_every_panel_query_has_its_own_id():
     for p in dash["panels"]:
         ids = [t["refId"] for t in p.get("targets") or []]
         assert len(ids) == len(set(ids)), p["title"]
+
+
+def test_the_machines_dashboard_uses_hishos_machine_label():
+    import json
+    dash = json.loads((HERE / "grafana/dashboards/hisho-machines.json").read_text())
+    text = json.dumps(dash)
+    assert dash["uid"] == "hisho-machines" and "$job" not in text and "${ds_prometheus}" not in text
+    assert [v["name"] for v in dash["templating"]["list"]] == ["machine"] and 'machine=\\"$machine\\"' in text

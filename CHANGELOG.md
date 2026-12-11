@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Grafana gets the **Hisho machines** dashboard too (Node Exporter Full, grafana.com 1860 rev 105, filtered by Hisho's `machine` label: pick a machine at the top), the one that lived in Home Assistant's Grafana, so that Grafana can be retired.
+
 ## 0.4.1
 
 - Hisho apps dashboard: the Download speed panel draws (its two queries had the same id), and the number table leaves out Prometheus's own job and instance columns.
