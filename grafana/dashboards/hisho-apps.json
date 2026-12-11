@@ -478,7 +478,7 @@
      "legendFormat": "{{container}} down"
     },
     {
-     "refId": "A",
+     "refId": "B",
      "datasource": {
       "type": "prometheus",
       "uid": "hisho-prometheus"
@@ -796,7 +796,9 @@
       "excludeByName": {
        "Time": true,
        "__name__": true,
-       "app": true
+       "app": true,
+       "instance": true,
+       "job": true
       },
       "renameByName": {
        "machine": "Machine",

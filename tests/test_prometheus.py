@@ -55,3 +55,11 @@ def test_grafana_is_tailnet_only_and_provisioned():
     assert all(t["datasource"]["uid"] == "hisho-prometheus" for p in dash["panels"] for t in p.get("targets") or [])
     sh = (HERE / "bin/grafana.sh").read_text()
     assert "sha256sum -c" in sh and "--value-file" in sh and "cat \"$d/admin-password\"" not in sh
+
+
+def test_every_panel_query_has_its_own_id():
+    import json
+    dash = json.loads((HERE / "grafana/dashboards/hisho-apps.json").read_text())
+    for p in dash["panels"]:
+        ids = [t["refId"] for t in p.get("targets") or []]
+        assert len(ids) == len(set(ids)), p["title"]

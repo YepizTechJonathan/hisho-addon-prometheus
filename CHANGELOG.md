@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Hisho apps dashboard: the Download speed panel draws (its two queries had the same id), and the number table leaves out Prometheus's own job and instance columns.
+
 ## 0.4.0
 
 - Keeps the numbers inside the fleet's apps too (job `hisho-apps`): Sonarr, Radarr, Lidarr, Whisparr, Prowlarr, Bazarr, SABnzbd, qBittorrent, Overseerr and the Gluetun VPN, as Hisho's Core reads them from each machine (`hisho_app_stat`, `hisho_app_up`, `hisho_app_issues`). Grafana can draw their history. Prometheus reads them from Core on the same machine with Core's own token file; nothing new is opened.
