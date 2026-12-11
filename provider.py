@@ -187,8 +187,8 @@ def install_exporter(ctx: Any, machine: str, action: str = "install") -> dict[st
         return _install_windows(ctx, machine, action)
     from hisho import addons
     o = ctx.options
-    args = (f"install {o['exporter_version']} {o['exporter_sha256']} {int(o.get('exporter_port') or 9100)}"
-            if action == "install" else "remove")
+    args = (f"install {o['exporter_version']} {o['exporter_sha256']} {int(o.get('exporter_port') or 9100)} "
+            f"{o.get('exporter_sha256_darwin_arm64') or '-'}" if action == "install" else "remove")
     try:
         res = addons._run(addons.on_host(machine, f"bash -s -- {args}"), 240, EXPORTER_SCRIPT.read_text())
     except Exception as exc:  # noqa: BLE001

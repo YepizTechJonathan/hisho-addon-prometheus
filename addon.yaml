@@ -15,7 +15,7 @@ name: prometheus
 kind: integration
 title: Prometheus
 description: Live and 30-day history of CPU, RAM, disk and temperature for every fleet machine, and its alerts.
-version: 0.4.2
+version: 0.4.3
 you_need:
   - "Nothing beyond Hisho: it runs Prometheus on the Core machine and node_exporter on each fleet machine"
   - "Optional: a Grafana, to link its dashboards"
@@ -26,6 +26,7 @@ options:
   sha256: 87f21a66f96c597a189cef8d640e8921b621fc17a9feff707c332c4f3b3ddd56
   exporter_version: 1.12.1
   exporter_sha256: b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63
+  exporter_sha256_darwin_arm64: 35b246a34af55a8f0c3f11067f17aecf9836cfd4689bde364776b3a4ad3a84d6   # a Mac Hashira's build
   port: 9090                       # on 127.0.0.1 of the Core machine
   https_port: 9443                 # tailscale serve, tailnet only
   windows_exporter_version: 0.32.1 # on a Windows machine (role windows) instead of node_exporter
@@ -44,6 +45,7 @@ schema:
   sha256: str
   exporter_version: str
   exporter_sha256: str
+  exporter_sha256_darwin_arm64: str
   windows_exporter_version: str
   windows_exporter_sha256: str
   port: port
