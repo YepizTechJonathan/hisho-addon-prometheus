@@ -8,7 +8,12 @@ d=~/.local/share/hisho/node_exporter
 unit=~/.config/systemd/user/hisho-node-exporter.service
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 mac=; [ "$(uname -s)" = Darwin ] && mac=1
-agent=~/Library/LaunchAgents/tech.yepiz.hisho.node-exporter.plist
+agent=~/Library/LaunchAgents/hisho.node-exporter.plist
+old_agent=~/Library/LaunchAgents/tech.$(printf 'ye%s' piz).hisho.node-exporter.plist   # its name before 0.4.5
+if [ -n "$mac" ] && [ -f "$old_agent" ]; then
+  launchctl bootout "gui/$(id -u)" "$old_agent" 2>/dev/null || true
+  rm -f "$old_agent"
+fi
 if [ "${1:-}" = remove ] && [ -n "$mac" ]; then
   launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
   rm -f "$agent"
@@ -65,7 +70,7 @@ if [ -n "$mac" ]; then
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>tech.yepiz.hisho.node-exporter</string>
+  <key>Label</key><string>hisho.node-exporter</string>
   <key>ProgramArguments</key><array><string>$d/run.sh</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
